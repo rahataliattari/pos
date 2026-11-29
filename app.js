@@ -141,6 +141,7 @@ function loginIdToEmail(v) {
   if (!/^923\d{9}$/.test(d)) throw new Error(t('bad_phone'));
   return `${d}@${POS_CONFIG.LOGIN_DOMAIN}`;
 }
+const isRecoveryEmail = e => e.length <= 120 && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(e);   // recovery e-mail (login itself stays mobile-number only)
 const EYE = shown => ic(shown ? 'eyeoff' : 'eye', 22);
 function pwField(id, ph, style = '') {          // password input with a show/hide eye button
   return `<div class="pwwrap" ${style ? `style="${style}"` : ''}><input id="${id}" type="password" placeholder="${ph}" autocapitalize="none" autocorrect="off" spellcheck="false"><button type="button" class="eye" data-eye="${id}" aria-label="${t('pw_toggle')}" aria-pressed="false">${EYE(false)}</button></div>`;
@@ -355,14 +356,66 @@ onUI('click', 65, ev => {
 });
 
 
-// ───────── Forgot password (before login; admin-mediated, never resets by itself) ─────────
+// ───────── Forgot password ─────────
+// 1) mobile number + recovery e-mail (both required)  2) a 6-digit code is e-mailed  3) code + new password. Server: supabase/functions/recover.
+// Accounts without a recovery e-mail on file can still use the old admin-mediated request (link at the bottom of the form).
+let FP_CTX = null;
 function exForgot() {
-  openModal(`<h2>${t('fp_title')}</h2><p class="muted">${t('fp_info')}</p><form id="fp-form">
+  FP_CTX = null;
+  openModal(`<h2>${t('fp_title')}</h2><p class="muted">${t('fp_info2')}</p><form id="fp-form">
+    <label>${t('phone')}</label><input name="phone" type="tel" inputmode="numeric" dir="ltr" required placeholder="03001234567">
+    <label>${t('su_email')}</label><input name="email" type="email" inputmode="email" dir="ltr" required maxlength="120" autocapitalize="none" placeholder="name@example.com">
+    <div class="row u-mt-14"><button class="btn grow" type="submit" id="fp-submit">${t('fp_send_code')}</button><button class="btn secondary" type="button" data-close>${t('cancel')}</button></div>
+    <p class="muted u-mt-12"><a role="button" tabindex="0" id="fp-admin">${t('fp_no_email')}</a></p></form>`);
+}
+function exForgotAdmin() {
+  openModal(`<h2>${t('fp_title')}</h2><p class="muted">${t('fp_info')}</p><form id="fp-admin-form">
     <label>${t('phone')}</label><input name="phone" type="tel" inputmode="numeric" dir="ltr" required placeholder="03001234567">
     <label>${t('fp_name')}</label><input name="name" maxlength="60">
     <div class="row u-mt-14"><button class="btn grow" type="submit" id="fp-submit">${t('fp_send')}</button><button class="btn secondary" type="button" data-close>${t('cancel')}</button></div></form>`);
 }
+const fpErr = j => { const c = String((j && j.error) || '').split(':')[0], k = 'fp_err_' + c; return I18N.en[k] ? t(k) : t('err_generic') + (j && j.error ? ' (' + j.error + ')' : ''); };
+async function fpCall(body) {
+  const r = await fetch(`${POS_CONFIG.SUPABASE_URL}/functions/v1/recover`, { method: 'POST',
+    headers: { apikey: POS_CONFIG.SUPABASE_KEY, Authorization: 'Bearer ' + POS_CONFIG.SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({})); return { ok: r.ok && j.ok, j };
+}
 async function exForgotSubmit(form) {
+  const f = Object.fromEntries(new FormData(form).entries());
+  try { loginIdToEmail(f.phone); } catch (e) { return toast(e.message, 3500); }
+  f.email = String(f.email || '').trim().toLowerCase();
+  if (!isRecoveryEmail(f.email)) return toast(t('su_err_bad_email'), 3500);
+  if (!(await pingServer())) return toast(t('login_need_online'), 3500);
+  const btn = $('fp-submit'); btn.disabled = true;
+  try {
+    const r = await fpCall({ action: 'send', phone: f.phone, email: f.email });
+    if (!r.ok) throw new Error(fpErr(r.j));
+    FP_CTX = { phone: f.phone, email: f.email };
+    $('sheet').innerHTML = `<h2>${t('fp_title')}</h2><p class="muted">${t('fp_code_sent')}</p><form id="fp-code-form">
+      <label>${t('fp_code')}</label><input name="code" inputmode="numeric" dir="ltr" required maxlength="6" autocomplete="one-time-code" placeholder="123456">
+      <label>${t('fp_newpass')}</label>${pwField('fp-newpass', '')}
+      <div class="errtext" id="fp-err" role="alert" hidden></div>
+      <div class="row u-mt-14"><button class="btn grow" type="submit" id="fp-verify">${t('fp_reset_btn')}</button><button class="btn secondary" type="button" data-close>${t('cancel')}</button></div></form>`;
+    if (typeof initEyes === 'function') initEyes();
+  } catch (e) { toast(e.message || t('err_generic'), 5000); btn.disabled = false; }
+}
+async function exForgotVerify(form) {
+  const f = Object.fromEntries(new FormData(form).entries()), err = $('fp-err'), btn = $('fp-verify'), pw = $('fp-newpass').value;
+  const show = m => { err.textContent = m; err.hidden = false; }; err.hidden = true;
+  if (!FP_CTX) return show(t('err_generic'));
+  if (pw.length < 6) return show(t('su_pw_short'));
+  if (!(await pingServer())) return show(t('login_need_online'));
+  btn.disabled = true;
+  try {
+    const r = await fpCall({ action: 'verify', phone: FP_CTX.phone, email: FP_CTX.email, code: f.code, password: pw });
+    if (!r.ok) return show(fpErr(r.j));
+    const ph = FP_CTX.phone; FP_CTX = null;
+    $('sheet').innerHTML = `<h2>${t('fp_title')}</h2><div class="vres u-p-12">${t('fp_done_ok')}</div><div class="u-mt-12"><button class="btn block" data-close>${t('close')}</button></div>`;
+    $('in-email').value = ph; $('in-pass').value = '';
+  } catch (e) { show(t('err_generic') + ': ' + (e.message || e)); }
+  finally { btn.disabled = false; }
+}
+async function exForgotAdminSubmit(form) {
   const f = Object.fromEntries(new FormData(form).entries());
   try { loginIdToEmail(f.phone); } catch (e) { return toast(e.message, 3500); }
   if (!(await pingServer())) return toast(t('login_need_online'), 3500);
@@ -374,8 +427,12 @@ async function exForgotSubmit(form) {
     $('sheet').innerHTML = `<h2>${t('fp_title')}</h2><div class="vres u-p-12">${t('fp_ok')}</div><div class="u-mt-12"><button class="btn secondary block" data-close>${t('close')}</button></div>`;
   } catch (e) { toast(e.message || t('err_generic'), 5000); btn.disabled = false; }
 }
+document.addEventListener('click', ev => { if (ev.target.closest('#fp-admin')) { ev.preventDefault(); exForgotAdmin(); } });
 document.addEventListener('click', ev => { if (ev.target.closest('#lnk-forgot')) { ev.preventDefault(); exForgot(); } });
-document.addEventListener('submit', ev => { if (ev.target.id === 'fp-form') { ev.preventDefault(); exForgotSubmit(ev.target); } });
+document.addEventListener('submit', ev => {
+  const id = ev.target.id; if (id !== 'fp-form' && id !== 'fp-code-form' && id !== 'fp-admin-form') return;
+  ev.preventDefault(); (id === 'fp-form' ? exForgotSubmit : id === 'fp-code-form' ? exForgotVerify : exForgotAdminSubmit)(ev.target);
+});
 
 $('login-form').addEventListener('submit', doLogin);
 

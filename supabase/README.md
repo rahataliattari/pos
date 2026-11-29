@@ -5,7 +5,7 @@
 | `schema.sql` | **نئی تنصیب**: پورا موجودہ اسکیما (ٹیبل، فنکشنز، RLS، اجازتیں). SQL Editor میں ایک بار چلائیں؛ دوبارہ چلانا محفوظ. |
 | `migrations/` | **پہلے سے چلتی ڈیٹا بیس** کے لیے تبدیلیوں کی تاریخ (01 تا 23). نئی تنصیب پر انہیں نہ چلائیں. |
 | `tools/` | ایک بار کے ایڈمن اسکرپٹ اور اختیاری cron (اسکیما کا حصہ نہیں). `delete_shop_data.sql` = ایک دکان کا ڈیٹا ایکسپورٹ اور حذف (حذف کی درخواست پر؛ ریہرسل کے ساتھ). |
-| `functions/` | Edge Functions: `signup`, `admin-users`, `push-notify`. |
+| `functions/` | Edge Functions: `signup`, `recover`, `admin-users`, `push-notify`. |
 
 ## نئی تنصیب
 1. `schema.sql` پوری چلائیں.

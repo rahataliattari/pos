@@ -75,6 +75,8 @@ async function signupOpen() {
       <label>${t('su_owner')}</label><input name="owner_name" required maxlength="60">
       <label>${t('su_city')}</label><input name="city" maxlength="40">
       <label>${t('phone')}</label><input name="phone" type="tel" inputmode="tel" dir="ltr" required placeholder="03001234567" autocomplete="off">
+      <label>${t('su_email')}</label><input name="email" type="email" inputmode="email" dir="ltr" required maxlength="120" autocomplete="off" autocapitalize="none" placeholder="name@example.com">
+      <div class="warn u-m-0n0n12">${t('su_email_warn')}</div>
       <label>${t('su_pass')}</label>${pwField('su-pass', '')}
       <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="u-pos-absolute u-left-n9999px u-w-1 u-h-1 u-op-0">
       <label class="u-mt-10 u-d-flex u-gap-8 u-ai-start"><input type="checkbox" name="terms" class="u-w-auto u-minh-0 u-mt-4"><span>${t('su_terms')}</span></label>
@@ -93,12 +95,14 @@ async function signupSubmit(ev) {
   if (!f.terms) return show(t('su_need_terms'));
   if (pw.length < 6) return show(t('su_pw_short'));
   try { loginIdToEmail(f.phone); } catch (e) { return show(e.message); }
+  f.email = String(f.email || '').trim().toLowerCase();
+  if (!isRecoveryEmail(f.email)) return show(t('su_err_bad_email'));
   if (!(await pingServer())) return show(t('su_need_online'));
   btn.disabled = true; btn.textContent = '…';
   try {
     const r = await fetch(`${POS_CONFIG.SUPABASE_URL}/functions/v1/signup`, { method: 'POST',
       headers: { apikey: POS_CONFIG.SUPABASE_KEY, Authorization: 'Bearer ' + POS_CONFIG.SUPABASE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ shop_name: f.shop_name, owner_name: f.owner_name, city: f.city, phone: f.phone, password: pw, website: f.website || '' }) });
+      body: JSON.stringify({ shop_name: f.shop_name, owner_name: f.owner_name, city: f.city, phone: f.phone, email: f.email, password: pw, website: f.website || '' }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) {
       const code = String(j.error || '').split(':')[0], k = 'su_err_' + code;

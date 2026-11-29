@@ -73,6 +73,8 @@ function ppHtml() {
     <div class="ppsec"><div class="ppt">${t('pp_personal')}</div>
       <label>${t('pp_name')}</label><input id="pp-name" value="${esc(s.user_name || '')}" maxlength="60" autocomplete="name" ${dis}>
       <button class="btn secondary block u-m-8n0" type="button" id="pp-save-name"  ${dis}>${t('pp_save')}</button>
+      ${live ? `<div class="pprow"><span>${t('pp_remail')}</span><b dir="ltr" id="pp-remail">…</b></div>
+      <button class="btn secondary block u-m-8n0" type="button" id="pp-remail-btn">${t('pp_remail_set')}</button>` : ''}
       ${ppRow(t('pp_mobile'), esc(typeof displayLogin === 'function' ? displayLogin(s.email) : s.email), 'dir="ltr"')}
       ${ppRow(t('pp_role'), t(s.role))}
       ${ppRow(t('pp_lang'), c.lang === 'ur' ? 'اردو' : 'English')}</div>
@@ -105,6 +107,7 @@ async function ppOpen() {
   S.setSheet = null;
   openModal(ppHtml());
   if (window.POS_DEMO || !navigator.onLine) { const a = $('pp-devs'); if (a && !window.POS_DEMO) a.textContent = t('pp_nodev'); return; }
+  try { const r = await getSb().rpc('my_recovery_email'), e = $('pp-remail'); if (e) e.innerHTML = r.data ? esc(r.data) : `<em>${t('pp_remail_none')}</em>`; } catch (e) {}
   try {
     const { data, error } = await getSb().rpc('my_profile', { p_shop: S.session.shop_id });
     if (error || !data) { const a = $('pp-devs'); if (a) a.textContent = t('pp_nodev'); return; }
@@ -120,6 +123,15 @@ document.addEventListener('click', async ev => {
   if (el.closest('#pp-uid')) { const u = el.closest('#pp-uid').dataset.uid; try { await navigator.clipboard.writeText(u); toast(t('pp_copied')); } catch (e) { toast(u, 5000); } return; }
   if (el.closest('#pp-export')) { closeModal(); const b = $('btn-export'); if (b) b.click(); return; }
   if (el.closest('#pp-delete')) { closeModal(); if (typeof ctOpen === 'function') { await ctOpen(); const ta = $('ct-text'); if (ta) ta.value = t('pp_delmsg'); } return; }
+  if (el.closest('#pp-remail-btn')) {
+    $('sheet').innerHTML = `<h2>${t('pp_remail')}</h2><p class="muted">${t('su_email_warn')}</p><form id="pp-remail-form">
+      <label>${t('su_email')}</label><input name="email" type="email" inputmode="email" dir="ltr" required maxlength="120" autocapitalize="none" placeholder="name@example.com">
+      <label>${t('pp_remail_pw')}</label>${pwField('pp-remail-pw', '')}
+      <div class="errtext" id="pp-remail-err" role="alert" hidden></div>
+      <div class="row u-mt-14"><button class="btn grow" type="submit" id="pp-remail-go">${t('pp_save')}</button><button class="btn secondary" type="button" id="pp-remail-back">${t('cancel')}</button></div></form>`;
+    if (typeof initEyes === 'function') initEyes(); return;
+  }
+  if (el.closest('#pp-remail-back')) return ppOpen();
   if (el.closest('#pp-save-name')) {
     const n = $('pp-name').value.trim(); if (n.length < 2) return toast(t('pp_name_bad'), 3000);
     if (!(await pingServer())) return toast(t('pp_need_online'), 3500);
@@ -130,4 +142,23 @@ document.addEventListener('click', async ev => {
       const h = $('hdr-hello'); if (h) h.textContent = n; ppOpen();
     } catch (e) { toast(t('err_generic') + ': ' + (e.message || ''), 4000); }
   }
+});
+
+document.addEventListener('submit', async ev => {
+  if (ev.target.id !== 'pp-remail-form') return; ev.preventDefault();
+  const email = String(new FormData(ev.target).get('email') || '').trim().toLowerCase(), pw = $('pp-remail-pw').value, err = $('pp-remail-err'), btn = $('pp-remail-go');
+  const show = m => { err.textContent = m; err.hidden = false; }; err.hidden = true;
+  if (!isRecoveryEmail(email)) return show(t('su_err_bad_email'));
+  if (!pw) return show(t('pp_remail_pw'));
+  if (!(await pingServer())) return show(t('pp_need_online'));
+  btn.disabled = true;
+  try {
+    const { data } = await getSb().auth.getSession(), tok = data && data.session && data.session.access_token;
+    const r = await fetch(`${POS_CONFIG.SUPABASE_URL}/functions/v1/recover`, { method: 'POST',
+      headers: { apikey: POS_CONFIG.SUPABASE_KEY, Authorization: 'Bearer ' + (tok || POS_CONFIG.SUPABASE_KEY), 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set_email', email, password: pw }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) { const c = String(j.error || '').split(':')[0], k = 'pp_remail_err_' + c; return show(I18N.en[k] ? t(k) : t('err_generic') + (j.error ? ' (' + j.error + ')' : '')); }
+    toast(t('saved')); ppOpen();
+  } catch (e) { show(t('err_generic') + ': ' + (e.message || e)); }
+  finally { btn.disabled = false; }
 });

@@ -34,6 +34,8 @@ Deno.serve(async req => {
     if (name.length < 2 || owner.length < 2) return fail('bad_input');
     if (password.length < 6 || password.length > 72) return fail('bad_password');
     let id; try { id = toEmail(b.phone); } catch { return fail('bad_phone'); }
+    const recov = String(b.email ?? '').trim().toLowerCase();                  // ریکوری ای میل لازمی (لاگ اِن پھر بھی صرف موبائل نمبر سے)
+    if (recov.length > 120 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(recov)) return fail('bad_email');
 
     // فی IP: ایک گھنٹے میں زیادہ سے زیادہ IP_PER_HOUR کوششیں
     const ip = (req.headers.get('x-forwarded-for') || req.headers.get('cf-connecting-ip') || 'unknown').split(',')[0].trim().slice(0, 64);
@@ -55,6 +57,8 @@ Deno.serve(async req => {
     if (ue || !u?.user) return fail(/already|registered|exists/i.test(ue?.message || '') ? 'phone_exists' : 'create_failed');
     created = u.user.id;
 
+    const { error: re } = await admin.from('account_recovery').insert({ user_id: created, email: recov });
+    if (re) throw new Error(re.message);
     const shopId = crypto.randomUUID();
     const days = Math.max(0, Number(st.demo_days) || 0);
     const { error: se } = await admin.from('shops').insert({
