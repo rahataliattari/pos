@@ -286,8 +286,7 @@ $$;
 create or replace function public.sync_push(p_shop uuid, p_table text, p_rows jsonb) returns jsonb
   language plpgsql security definer set search_path = public as $$
 declare
-  r jsonb; tbl text; ex record; v_ver int; v_upd timestamptz; v_id uuid; v_role text;
-  v_denied boolean; v_deny boolean; v_wins boolean;
+  r jsonb; tbl text; ex record; v_ver int; v_upd timestamptz; v_id uuid; v_role text; v_denied boolean;
   out jsonb := '[]'::jsonb;
 begin
   if p_table <> all (array['categories','products','customers','suppliers','sales','sale_items',
@@ -295,6 +294,7 @@ begin
     raise exception 'bad_table';
   end if;
   perform public.sync_check_access(p_shop);
+  if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) > 200 then raise exception 'batch_too_large'; end if;
   tbl := 'pos_' || p_table;
   v_role := public.sync_role(p_shop);
   -- کیشیئر صرف فروخت، اس کی آئٹمز، اسٹاک موومنٹ، ادائیگی اور کسٹمر لکھ سکتا ہے؛ باقی (پروڈکٹ، خریداری، خرچہ...) مالک/مینیجر
@@ -303,42 +303,31 @@ begin
   for r in select * from jsonb_array_elements(p_rows) loop
     if (r->>'shop_id')::uuid is distinct from p_shop then raise exception 'shop_mismatch'; end if;
     v_id := (r->>'id')::uuid;
+    if v_denied or (v_role = 'cashier' and p_table = 'sales' and (r->>'status' = 'void' or coalesce((r->>'returned_total')::numeric, 0) > 0))
+       or (v_role = 'cashier' and p_table = 'sale_items' and coalesce((r->>'returned_qty')::numeric, 0) > 0) then
+      out := out || jsonb_build_object('id', v_id, 'status', 'denied');
+      continue;
+    end if;
     v_ver := coalesce((r->>'version')::int, 1);
     v_upd := coalesce((r->>'updated_at')::timestamptz, now());
 
     execute format('select version, updated_at, data from public.%I where id = $1 and shop_id = $2', tbl)
       into ex using v_id, p_shop;
-    -- نیا ریکارڈ موجود ریکارڈ کو بدل دے گا؟ (وہی ورژن دوبارہ آئے تو نہیں)
-    v_wins := ex.version is not null and (v_ver > ex.version or (v_ver = ex.version and v_upd > ex.updated_at));
-
-    -- کیشیئر: منسوخی / واپسی نہیں
-    v_deny := v_denied
-      or (v_role = 'cashier' and p_table = 'sales' and (r->>'status' = 'void' or coalesce((r->>'returned_total')::numeric, 0) > 0))
-      or (v_role = 'cashier' and p_table = 'sale_items' and coalesce((r->>'returned_qty')::numeric, 0) > 0);
-
-    -- کیشیئر (نیا): مٹانا نہیں؛ بنی ہوئی فروخت / آئٹم / ادائیگی / اسٹاک موومنٹ بدلنا نہیں (صرف نئی قطار)؛
-    -- اسٹاک موومنٹ صرف فروخت کی (reason = 'sale') اور گھٹانے والی
-    if v_role = 'cashier' and not v_deny then
-      if nullif(r->>'deleted_at', '') is not null then
-        v_deny := true;
-      elsif p_table in ('sales', 'sale_items', 'stock_movements', 'payments') and v_wins then
-        v_deny := true;
-      elsif p_table = 'stock_movements'
-            and (coalesce(r->>'reason', '') <> 'sale' or coalesce(nullif(r->>'qty_change', '')::numeric, 0) > 0) then
-        v_deny := true;
-      end if;
-    end if;
-
-    if v_deny then
-      out := out || jsonb_build_object('id', v_id, 'status', 'denied');
-      continue;
-    end if;
 
     if ex.version is null then
-      execute format('insert into public.%I (id, shop_id, version, updated_at, deleted_at, data) values ($1,$2,$3,$4,$5,$6)', tbl)
-        using v_id, p_shop, v_ver, v_upd, nullif(r->>'deleted_at','')::timestamptz, r;
-      out := out || jsonb_build_object('id', v_id, 'status', 'ok');
-    elsif v_wins then
+      begin
+        execute format('insert into public.%I (id, shop_id, version, updated_at, deleted_at, data) values ($1,$2,$3,$4,$5,$6)', tbl)
+          using v_id, p_shop, v_ver, v_upd, nullif(r->>'deleted_at','')::timestamptz, r;
+        out := out || jsonb_build_object('id', v_id, 'status', 'ok');
+      exception when sqlstate '42501' then
+        -- پلان کی حد (enforce_plan_limit) صرف اسی ریکارڈ کو روکے، پورا بیچ ناکام نہ ہو
+        if sqlerrm like 'plan_limit%' then
+          out := out || jsonb_build_object('id', v_id, 'status', 'plan_limit', 'detail', sqlerrm);
+        else
+          raise;
+        end if;
+      end;
+    elsif v_ver > ex.version or (v_ver = ex.version and v_upd > ex.updated_at) then
       execute format('update public.%I set version=$3, updated_at=$4, deleted_at=$5, data=$6, server_ts=clock_timestamp() where id=$1 and shop_id=$2', tbl)
         using v_id, p_shop, v_ver, v_upd, nullif(r->>'deleted_at','')::timestamptz, r;
       out := out || jsonb_build_object('id', v_id, 'status', 'ok');
@@ -363,8 +352,8 @@ begin
     raise exception 'bad_table';
   end if;
   perform public.sync_check_access(p_shop);
-  -- کیشیئر کو خریداری / سپلائر / اخراجات کا ڈیٹا نہیں ملتا (ایپ میں یہ اسکرینیں اسے نظر بھی نہیں آتیں)؛ خالی فہرست، غلطی نہیں
-  if p_table = any (array['purchases','purchase_items','expenses','suppliers']) and public.sync_role(p_shop) = 'cashier' then
+  -- کیشیئر کو خریداری/سپلائر/خرچے کا ڈیٹا نہ دیں (سرور کی سطح پر)
+  if p_table = any (array['suppliers','purchases','purchase_items','expenses']) and public.sync_role(p_shop) = 'cashier' then
     return '[]'::jsonb;
   end if;
   execute format($q$select coalesce(jsonb_agg(jsonb_build_object('data', data, 'server_ts', server_ts) order by server_ts), '[]'::jsonb)
@@ -379,6 +368,8 @@ create or replace function public.enforce_plan_limit() returns trigger
 declare v_max int; v_n int;
 begin
   if new.deleted_at is not null then return new; end if;
+  -- UPDATE پر صرف "حذف شدہ کو واپس زندہ کرنا" گنا جائے (ورنہ حد بائی پاس ہو سکتی تھی)
+  if tg_op = 'UPDATE' and old.deleted_at is null then return new; end if;
   if tg_table_name = 'pos_products' then
     select coalesce(pl.max_products, 0) into v_max from public.shops s left join public.plans pl on pl.id = s.plan_id where s.id = new.shop_id;
     if coalesce(v_max, 0) > 0 then
@@ -395,9 +386,9 @@ begin
   return new;
 end $$;
 drop trigger if exists trg_limit_products on public.pos_products;
-create trigger trg_limit_products before insert on public.pos_products for each row execute function public.enforce_plan_limit();
+create trigger trg_limit_products before insert or update on public.pos_products for each row execute function public.enforce_plan_limit();
 drop trigger if exists trg_limit_sales on public.pos_sales;
-create trigger trg_limit_sales before insert on public.pos_sales for each row execute function public.enforce_plan_limit();
+create trigger trg_limit_sales before insert or update on public.pos_sales for each row execute function public.enforce_plan_limit();
 
 -- ── دکان کی سیٹنگز ──
 -- دکان کا نام بدلنا (صرف مالک)
@@ -532,6 +523,9 @@ create or replace function public.accept_terms(p_shop uuid, p_version text, p_de
 begin
   if auth.uid() is null then raise exception 'not authenticated' using errcode = '42501'; end if;
   if coalesce(p_version, '') = '' or length(p_version) > 20 then raise exception 'bad_version' using errcode = '22023'; end if;
+  if not exists (select 1 from public.shop_members m where m.shop_id = p_shop and m.user_id = auth.uid() and m.active) then
+    raise exception 'not_member' using errcode = '42501';
+  end if;
   insert into public.terms_acceptance (user_id, shop_id, version, device_name)
     values (auth.uid(), p_shop, p_version, left(coalesce(p_device, ''), 80))
     on conflict (user_id, version) do nothing;
@@ -707,16 +701,10 @@ create policy shops_member on public.shops for select to authenticated
 do $$ declare t text; begin
   foreach t in array array['categories','products','customers','suppliers','sales','sale_items',
                            'purchases','purchase_items','payments','expenses','stock_movements'] loop
-    -- خریداری / سپلائر / اخراجات: صرف مالک / مینیجر (migration 23)؛ باقی جدولیں: ہر فعال ممبر
     execute format('drop policy if exists member_read on public.%I', 'pos_' || t);
-    if t = any (array['purchases','purchase_items','expenses','suppliers']) then
-      execute format($p$create policy member_read on public.%I for select to authenticated
-        using (public.has_role(shop_id, array['owner','manager']))$p$, 'pos_' || t);
-    else
-      execute format($p$create policy member_read on public.%I for select to authenticated
-        using (exists (select 1 from public.shop_members m where m.shop_id = %I.shop_id and m.user_id = auth.uid() and m.active))$p$,
-        'pos_' || t, 'pos_' || t);
-    end if;
+    execute format($p$create policy member_read on public.%I for select to authenticated
+      using (exists (select 1 from public.shop_members m where m.shop_id = %I.shop_id and m.user_id = auth.uid() and m.active))$p$,
+      'pos_' || t, 'pos_' || t);
   end loop;
 end $$;
 

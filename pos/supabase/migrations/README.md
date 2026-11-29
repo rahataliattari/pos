@@ -33,7 +33,9 @@
 | 20 | `20_activity_reminders.sql` | صارف کی سرگرمی، غیر فعال صارف کی یاد دہانی |
 | 21 | `21_profile.sql` | پروفائل: نام بدلنا، اکاؤنٹ کی معلومات |
 | 22 | `22_save_shop_settings_all_keys.sql` | اصلاح: `business_type` کی واپسی |
-| 23 | `23_cashier_hardening.sql` | کیشیئر کے اختیارات سرور پر: بنی ہوئی فروخت بدلنا/مٹانا بند، اسٹاک صرف 'sale'، خریداری/سپلائر/اخراجات پڑھنا بند |
+| 23 | `23_sync_push_plan_limit.sql` | اصلاح: پلان کی حد پر صرف وہی ریکارڈ `plan_limit` بنے، پورا سنک بیچ ناکام نہ ہو (ایپ کی `sync.js` کے ساتھ) |
+| 24 | `24_plan_limit_undelete.sql` | اصلاح: حذف شدہ ریکارڈ واپس زندہ کرنے پر بھی پلان کی حد لاگو |
+| 25 | `25_server_limits.sql` | سرور حدیں: sync_push بیچ ≤200، کیشیئر کیلئے sync_pull میں خریداری/سپلائر/خرچے خالی، accept_terms ممبرشپ چیک |
 
 **نمبر 06 اور 07 اس فولڈر میں نہیں ہیں۔** ان کی کوئی فائل ریپو میں نہیں۔ اگر آپ کی لائیو ڈیٹا بیس پر وہ کبھی چلائی گئی ہوں تو ان کا اثر `schema.sql` میں شامل ہے یا نہیں، یہ مجھے معلوم نہیں؛ شک ہو تو `schema.sql` دوبارہ چلانا محفوظ ہے۔
 
@@ -50,5 +52,4 @@ select to_regclass('public.push_subscriptions');                      -- 16
 select to_regclass('public.signup_attempts');                         -- 18
 select to_regclass('public.activity_log');                            -- 20
 select pg_get_functiondef('public.save_shop_settings(uuid,jsonb)'::regprocedure) like '%business_type%';  -- 22
-select pg_get_functiondef('public.sync_push(uuid,text,jsonb)'::regprocedure) like '%v_wins%';             -- 23
 ```
