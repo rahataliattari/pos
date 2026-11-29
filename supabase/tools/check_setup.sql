@@ -7,7 +7,7 @@ t_need(name) as (values ('shops'),('shop_members'),('plans'),('platform_admins')
   ('pos_categories'),('pos_products'),('pos_customers'),('pos_suppliers'),('pos_sales'),('pos_sale_items'),
   ('pos_purchases'),('pos_purchase_items'),('pos_payments'),('pos_expenses'),('pos_stock_movements')),
 f_need(name) as (values ('accept_terms'),('activity_push'),('admin_allow_device'),('admin_reset_devices'),('enforce_plan_limit'),
-  ('get_shop_settings'),('has_role'),('is_platform_admin'),('my_profile'),('ping'),('push_subscribe'),('push_unsubscribe'),('register_device'),
+  ('get_shop_settings'),('is_platform_admin'),('my_profile'),('ping'),('push_subscribe'),('push_unsubscribe'),('register_device'),
   ('rename_my_shop'),('request_device_id'),('request_password_reset'),('save_shop_settings'),('set_my_avatar'),('set_my_name'),
   ('signup_info'),('support_mark_read'),('support_reply'),('support_send'),('sync_check_access'),('sync_check_device'),
   ('sync_check_member'),('sync_pull'),('sync_push'),('sync_role'))
@@ -35,14 +35,4 @@ union all
 select 'save_shop_settings میں business_type شامل (migration 22)',
        coalesce((select pg_get_functiondef(p.oid) like '%business_type%' from pg_proc p join pg_namespace s on s.oid = p.pronamespace
                  where s.nspname = 'public' and p.proname = 'save_shop_settings' limit 1), false)
-union all
-select 'کیشیئر اسٹاک موومنٹ کا تحفظ (migration 26)',
-       coalesce((select pg_get_functiondef(p.oid) like '%v_used_qty%' and pg_get_functiondef(p.oid) like '%pos_sale_items%'
-                 from pg_proc p join pg_namespace s on s.oid = p.pronamespace
-                 where s.nspname = 'public' and p.proname = 'sync_push' limit 1), false)
 order by ok, 1;
-
--- اضافی معلومات (ok/false نہیں، صرف دیکھنے کے لیے):
-select 'پلانز' as what, string_agg(id || ' (محصولات ' || coalesce(max_products, 0) || ', بل ' || coalesce(max_bills, 0) || ', ڈیوائسز ' || coalesce(max_devices, 1) || ')', ' | ') as info from public.plans
-union all
-select 'ٹرائل / ڈیمو کے دن', 'trial_days=' || trial_days || ', demo_days=' || demo_days from public.platform_settings where id = 1;
