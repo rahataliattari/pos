@@ -663,6 +663,60 @@ begin
 end $$;
 
 
+-- ───────────────────────────────── Recovery email + OTP (Migration 26) ─────────────────────────────────
+-- ای میل صرف پاس ورڈ ریکوری کے لیے ہے؛ لاگ اِن موبائل نمبر سے ہی رہتا ہے۔
+create table if not exists public.account_recovery (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  email text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.account_recovery enable row level security;
+drop policy if exists sa_all on public.account_recovery;
+create policy sa_all on public.account_recovery for all to authenticated
+  using (public.is_platform_admin()) with check (public.is_platform_admin());
+
+create table if not exists public.recovery_otps (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  code_hash text not null,
+  expires_at timestamptz not null,
+  attempts int not null default 0,
+  used boolean not null default false,
+  ip text,
+  created_at timestamptz not null default now()
+);
+create index if not exists recovery_otps_user_at on public.recovery_otps (user_id, created_at desc);
+create index if not exists recovery_otps_ip_at on public.recovery_otps (ip, created_at desc);
+alter table public.recovery_otps enable row level security;
+drop policy if exists sa_all on public.recovery_otps;
+create policy sa_all on public.recovery_otps for all to authenticated
+  using (public.is_platform_admin()) with check (public.is_platform_admin());
+
+create table if not exists public.recovery_attempts (
+  id bigint generated always as identity primary key,
+  ip text not null,
+  at timestamptz not null default now()
+);
+create index if not exists recovery_attempts_ip_at on public.recovery_attempts (ip, at);
+alter table public.recovery_attempts enable row level security;
+drop policy if exists sa_all on public.recovery_attempts;
+create policy sa_all on public.recovery_attempts for all to authenticated
+  using (public.is_platform_admin()) with check (public.is_platform_admin());
+
+create or replace function public.recovery_find_user(p_login_email text) returns uuid
+  language sql stable security definer set search_path = public, auth as $
+  select id from auth.users where email = lower(p_login_email) limit 1
+$;
+revoke all on function public.recovery_find_user(text) from public, anon, authenticated;
+grant execute on function public.recovery_find_user(text) to service_role;
+
+create or replace function public.my_recovery_email() returns text
+  language sql stable security definer set search_path = public as $
+  select email from public.account_recovery where user_id = auth.uid()
+$;
+grant execute on function public.my_recovery_email() to authenticated;
+
 -- ───────────────────────────────── 3) RLS (قطار کی سطح کی حفاظت) ─────────────────────────────────
 -- ایپ کی ساری حفاظت یہیں پر ہے: config.js کی publishable key عوامی ہے، اس لیے ہر ٹیبل پر RLS لازمی.
 
@@ -673,7 +727,7 @@ do $$ declare t text; begin
     'pos_categories','pos_products','pos_customers','pos_suppliers','pos_sales','pos_sale_items',
     'pos_purchases','pos_purchase_items','pos_payments','pos_expenses','pos_stock_movements',
     'user_devices','device_resets','terms_acceptance','support_tickets','support_messages',
-    'push_subscriptions','password_reset_requests','signup_attempts','activity_log'] loop
+    'push_subscriptions','password_reset_requests','signup_attempts','activity_log',\n    'account_recovery','recovery_otps','recovery_attempts'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists sa_all on public.%I', t);
     execute format('create policy sa_all on public.%I for all to authenticated using (public.is_platform_admin()) with check (public.is_platform_admin())', t);
@@ -745,7 +799,7 @@ grant execute on function public.push_subscribe(text, text, text, uuid, text) to
 grant execute on function public.push_unsubscribe(text) to authenticated;
 grant execute on function public.request_password_reset(text, text) to anon, authenticated;
 grant execute on function public.signup_info() to anon, authenticated;
-grant execute on function public.activity_push(uuid, jsonb) to authenticated;
+grant execute on function public.activity_push(uuid, jsonb) to authenticated;\ngrant execute on function public.my_recovery_email() to authenticated;
 
 
 -- ───────────────────────────────── 5) Realtime + API ریفریش ─────────────────────────────────
