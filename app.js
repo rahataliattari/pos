@@ -15,7 +15,8 @@ const S = {
   purSeg: 'list', purPage: 0, supPage: 0, supQuery: '', pur: null,   // purchases screen + draft purchase
     // customers list + customer chosen for the current bill
   sb: null,               // supabase client
-  isAdmin: false
+  isAdmin: false,
+  pingError: ''
 };
 
 const $ = id => document.getElementById(id);
@@ -70,18 +71,27 @@ const canPrice = () => S.session && (S.session.role !== 'cashier' || S.cfg.cashi
 
 // ───────── Connectivity: real server check, not just navigator.onLine ─────────
 async function pingServer() {
-  if (window.POS_DEMO || !navigator.onLine) return false;
+  S.pingError = '';
+  if (window.POS_DEMO) return false;
+  if (!navigator.onLine) { S.pingError = 'Browser reports offline'; return false; }
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 5000);
+  const timer = setTimeout(() => ctl.abort(), 9000);
   try {
-    // Check the Supabase REST gateway itself. Do not depend on the optional
-    // custom public.ping() SQL function being installed in the database.
-    const r = await fetch(`${POS_CONFIG.SUPABASE_URL}/rest/v1/`, {
+    // Probe Supabase Auth directly: this is the service required by login.
+    const r = await fetch(`${POS_CONFIG.SUPABASE_URL}/auth/v1/settings`, {
       method: 'GET', cache: 'no-store', signal: ctl.signal,
-      headers: { apikey: POS_CONFIG.SUPABASE_KEY, Accept: 'application/openapi+json' }
+      headers: { apikey: POS_CONFIG.SUPABASE_KEY, Accept: 'application/json' }
     });
-    return r.ok;
-  } catch (e) { return false; } finally { clearTimeout(timer); }
+    if (!r.ok) {
+      const body = (await r.text()).slice(0, 140);
+      S.pingError = `Supabase HTTP ${r.status}: ${body}`;
+      return false;
+    }
+    return true;
+  } catch (e) {
+    S.pingError = e && e.name === 'AbortError' ? 'Supabase request timed out' : (e && e.message || 'Network/CORS error');
+    return false;
+  } finally { clearTimeout(timer); }
 }
 async function refreshStatus() {
   S.online = await pingServer();
@@ -206,7 +216,7 @@ async function doLogin(e) {
   let loginEmail;
   try { loginEmail = loginIdToEmail($('in-email').value); } catch (ex) { err.textContent = ex.message; err.hidden = false; return; }
   $('btn-login').disabled = true; $('btn-login').textContent = '…';       // instant feedback while the server is checked
-  if (!(await pingServer())) { err.textContent = t('login_need_online'); err.hidden = false; $('btn-login').disabled = false; $('btn-login').textContent = t('login'); return; }
+  if (!(await pingServer())) { err.textContent = t('login_need_online') + (S.pingError ? ' — ' + S.pingError : ''); err.hidden = false; $('btn-login').disabled = false; $('btn-login').textContent = t('login'); return; }
   try {
     const sb = getSb();
     const pw = $('in-pass').value;
