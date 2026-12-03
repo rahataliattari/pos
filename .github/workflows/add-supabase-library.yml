@@ -1,0 +1,33 @@
+name: Add Supabase browser library
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  add-supabase-library:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download official Supabase UMD bundle
+        run: |
+          mkdir -p lib
+          if [ -s lib/supabase.js ]; then
+            echo "lib/supabase.js already exists"
+            exit 0
+          fi
+          curl --fail --location --retry 3 --output lib/supabase.js "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
+          test -s lib/supabase.js
+          grep -q "createClient" lib/supabase.js
+      - name: Commit library
+        run: |
+          if git diff --quiet -- lib/supabase.js; then
+            echo "No library changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lib/supabase.js
+          git commit -m "Add Supabase browser library"
+          git push
