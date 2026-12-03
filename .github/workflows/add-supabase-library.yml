@@ -22,12 +22,12 @@ jobs:
           grep -q "createClient" lib/supabase.js
       - name: Commit library
         run: |
-          if git diff --quiet -- lib/supabase.js; then
+          git add lib/supabase.js
+          if git diff --cached --quiet; then
             echo "No library changes"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/supabase.js
           git commit -m "Add Supabase browser library"
           git push
