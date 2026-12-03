@@ -120,8 +120,12 @@ async function saveCfg(k, v) { S.cfg[k] = v; await setSetting('cfg_' + k, v); }
 
 // ───────── Boot ─────────
 async function boot() {
-  if (typeof Dexie === 'undefined' || typeof db === 'undefined') {
-    $('boot').textContent = I18N.ur.lib_missing + ' / ' + I18N.en.lib_missing;
+  if (typeof Dexie === 'undefined') {
+    $('boot').textContent = 'Dexie library missing (Dexie is not loaded).';
+    return;
+  }
+  if (typeof db === 'undefined') {
+    $('boot').textContent = 'Database script failed to load (db is undefined).';
     return;
   }
   try { await db.open(); } catch (e) { $('boot').textContent = 'Database error: ' + e.message; return; }
