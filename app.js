@@ -74,9 +74,11 @@ async function pingServer() {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 5000);
   try {
-    const r = await fetch(`${POS_CONFIG.SUPABASE_URL}/rest/v1/rpc/ping`, {
-      method: 'POST', cache: 'no-store', signal: ctl.signal,
-      headers: { apikey: POS_CONFIG.SUPABASE_KEY, 'Content-Type': 'application/json' }, body: '{}'
+    // Check the Supabase REST gateway itself. Do not depend on the optional
+    // custom public.ping() SQL function being installed in the database.
+    const r = await fetch(`${POS_CONFIG.SUPABASE_URL}/rest/v1/`, {
+      method: 'GET', cache: 'no-store', signal: ctl.signal,
+      headers: { apikey: POS_CONFIG.SUPABASE_KEY, Accept: 'application/openapi+json' }
     });
     return r.ok;
   } catch (e) { return false; } finally { clearTimeout(timer); }
