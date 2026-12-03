@@ -1,7 +1,7 @@
 // Service worker: makes the app shell and libraries available offline.
 // IMPORTANT: bump CACHE (v34 -> v35 ...) every time ANY shell file changes. Files are served from the cache only,
 // and a new CACHE version downloads ALL files fresh together, so old and new files are never mixed.
-const CACHE = 'pos-shell-v76';
+const CACHE = 'pos-shell-v77';
 
 const SHELL = [
   './', 'index.html', 'styles.css', 'config.js', 'icons.js', 'i18n.js', 'events.js', 'db.js', 'catalog.js', 'catalog/kiryana.json', 'catalog/medical.json', 'catalog/garments.json', 'catalog/general.json', 'catalog/auto.json', 'catalog/hardware.json', 'sync.js', 'device.js', 'profile.js', 'legal.js', 'customers.js', 'purchases.js', 'qr.js', 'print.js', 'verify.js', 'expenses.js', 'reports.js', 'help.js', 'activity.js', 'lazy.js', 'announce.js', 'signup.js', 'contact.js', 'push.js', 'scanner.js', 'products.js', 'sales.js', 'billing/hold-quotes.js', 'billing/quick.js', 'billing/cart.js', 'home.js', 'settings.js', 'app.js',
@@ -12,6 +12,7 @@ const LIBS = [
   'https://cdn.jsdelivr.net/npm/dexie@4.0.8/dist/dexie.min.js',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
   'https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
+  'https://gophertrunk.org/assets/js/vendor/supabase.min.js',
   'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js'      // camera scanner for phones without BarcodeDetector
 ];
 
