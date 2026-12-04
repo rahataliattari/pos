@@ -32,12 +32,12 @@ jobs:
       - name: Create standalone Android app
         shell: bash
         run: |
-          PKG=com/rahataliattari/universalposnew
+          PKG=com/rahataliattari/universalpos
           mkdir -p app/src/main/java/$PKG app/src/main/res/values
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
-          rootProject.name = "UniversalPOSNew"
+          rootProject.name = "UniversalPOS"
           include(":app")
           EOF
           cat > build.gradle <<'EOF'
@@ -50,10 +50,10 @@ jobs:
           cat > app/build.gradle <<'EOF'
           plugins { id 'com.android.application' }
           android {
-              namespace 'com.rahataliattari.universalposnew'
+              namespace 'com.rahataliattari.universalpos'
               compileSdk 35
               defaultConfig {
-                  applicationId 'com.rahataliattari.universalposnew'
+                  applicationId 'com.rahataliattari.universalpos'
                   minSdk 23
                   targetSdk 32
                   versionCode 1
@@ -69,7 +69,7 @@ jobs:
               <uses-feature android:name="android.hardware.camera" android:required="false" />
               <application
                   android:allowBackup="false"
-                  android:label="Universal POS New"
+                  android:label="Universal POS"
                   android:usesCleartextTraffic="false"
                   android:theme="@style/AppTheme">
                   <activity
@@ -97,7 +97,7 @@ jobs:
           </resources>
           EOF
           cat > app/src/main/java/$PKG/MainActivity.java <<'EOF'
-          package com.rahataliattari.universalposnew;
+          package com.rahataliattari.universalpos;
 
           import android.Manifest;
           import android.app.Activity;
@@ -246,8 +246,8 @@ jobs:
           SIZE=$(stat -c "%s" "$APK")
           test "$SIZE" -gt 500000
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/apk-badging.txt
-          grep -F "package: name='com.rahataliattari.universalposnew'" /tmp/apk-badging.txt
-          grep -F "application-label:'Universal POS New'" /tmp/apk-badging.txt
+          grep -F "package: name='com.rahataliattari.universalpos'" /tmp/apk-badging.txt
+          grep -F "application-label:'Universal POS'" /tmp/apk-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           stat -c 'APK size: %s bytes' "$APK"
           sha256sum "$APK"
