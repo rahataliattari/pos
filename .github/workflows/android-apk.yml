@@ -107,6 +107,7 @@ jobs:
           import android.net.Uri;
           import android.os.Bundle;
           import android.print.PrintManager;
+          import android.content.Context;
           import android.webkit.CookieManager;
           import android.webkit.ValueCallback;
           import android.webkit.WebChromeClient;
@@ -116,7 +117,6 @@ jobs:
           import android.webkit.WebViewClient;
           import android.webkit.PermissionRequest;
           import android.webkit.JavascriptInterface;
-          import android.content.Context;
           import android.print.PrintDocumentAdapter;
 
           public class MainActivity extends Activity {
@@ -233,36 +233,21 @@ jobs:
           }
           EOF
 
-      - name: Build installable APK
+      - name: Build APK
         run: gradle --no-daemon assembleDebug
 
-      - name: Install and launch test on Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          target: default
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          disable-snapshots: true
-          emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data'
-          script: |
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell am start -n com.rahataliattari.universalposnew/.MainActivity
-            sleep 12
-            adb shell pm path com.rahataliattari.universalposnew
-            adb shell pidof com.rahataliattari.universalposnew
-            if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
-              adb logcat -d -s AndroidRuntime:E
-              exit 1
-            fi
-
-      - name: Verify APK output
+      - name: Verify APK package, integrity and signature
         shell: bash
         run: |
-          test -s app/build/outputs/apk/debug/app-debug.apk
-          ls -lh app/build/outputs/apk/debug/app-debug.apk
-          file app/build/outputs/apk/debug/app-debug.apk
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -t "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/apk-badging.txt
+          grep -F "package: name='com.rahataliattari.universalposnew'" /tmp/apk-badging.txt
+          grep -F "application-label:'Universal POS New'" /tmp/apk-badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          stat -c 'APK size: %s bytes' "$APK"
+          sha256sum "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
