@@ -55,10 +55,13 @@ jobs:
               defaultConfig {
                   applicationId 'com.rahataliattari.universalposnew'
                   minSdk 23
-                  targetSdk 35
+                  targetSdk 32
                   versionCode 1
-                  versionName '1.0.0'
+                  versionName '1.0.1'
               }
+          }
+          dependencies {
+              implementation 'androidx.appcompat:appcompat:1.7.0'
           }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
@@ -242,6 +245,9 @@ jobs:
           APK=app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           unzip -t "$APK"
+          unzip -l "$APK" | grep -E "classes[0-9]*\\.dex"
+          SIZE=$(stat -c "%s" "$APK")
+          test "$SIZE" -gt 500000
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/apk-badging.txt
           grep -F "package: name='com.rahataliattari.universalposnew'" /tmp/apk-badging.txt
           grep -F "application-label:'Universal POS New'" /tmp/apk-badging.txt
