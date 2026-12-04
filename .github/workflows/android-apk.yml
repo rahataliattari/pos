@@ -21,6 +21,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -105,9 +107,6 @@ jobs:
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
           import android.graphics.Color;
-          import android.view.View;
-          import android.view.Window;
-          import android.view.WindowManager;
 
           public class MainActivity extends Activity {
               private WebView webView;
@@ -116,11 +115,8 @@ jobs:
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
-                  Window w = getWindow();
-                  w.setStatusBarColor(Color.rgb(15, 123, 63));
-                  w.setNavigationBarColor(Color.rgb(6, 64, 31));
-                  w.getDecorView().setSystemUiVisibility(0);
-
+                  getWindow().setStatusBarColor(Color.rgb(15, 123, 63));
+                  getWindow().setNavigationBarColor(Color.rgb(6, 64, 31));
                   webView = new WebView(this);
                   webView.setBackgroundColor(Color.WHITE);
                   WebSettings s = webView.getSettings();
@@ -162,9 +158,7 @@ jobs:
           EOF
 
       - name: Build installable APK
-        run: |
-          yes | sdkmanager --licenses >/dev/null
-          gradle --no-daemon assembleDebug
+        run: gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
