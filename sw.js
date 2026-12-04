@@ -1,7 +1,7 @@
 // Service worker: makes the app shell and libraries available offline.
 // IMPORTANT: bump CACHE (v34 -> v35 ...) every time ANY shell file changes. Files are served from the cache only,
 // and a new CACHE version downloads ALL files fresh together, so old and new files are never mixed.
-const CACHE = 'pos-shell-v78';
+const CACHE = 'pos-shell-v79';
 
 const SHELL = [
   './', 'index.html', 'styles.css', 'config.js', 'icons.js', 'i18n.js', 'events.js', 'db.js', 'catalog.js', 'catalog/kiryana.json', 'catalog/medical.json', 'catalog/garments.json', 'catalog/general.json', 'catalog/auto.json', 'catalog/hardware.json', 'sync.js', 'device.js', 'profile.js', 'legal.js', 'customers.js', 'purchases.js', 'qr.js', 'print.js', 'verify.js', 'expenses.js', 'reports.js', 'help.js', 'activity.js', 'lazy.js', 'announce.js', 'signup.js', 'contact.js', 'push.js', 'scanner.js', 'products.js', 'sales.js', 'billing/hold-quotes.js', 'billing/quick.js', 'billing/cart.js', 'home.js', 'settings.js', 'app.js',
@@ -32,7 +32,10 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    for (const k of await caches.keys()) {
+      // صرف Universal POS کی اپنی پرانی caches حذف کریں؛ دوسری ویب ایپس کی caches محفوظ رہیں۔
+      if (k.startsWith('pos-shell-') && k !== CACHE) await caches.delete(k);
+    }
     await self.clients.claim();
   })());
 });
