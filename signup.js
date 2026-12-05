@@ -93,7 +93,7 @@ async function signupSubmit(ev) {
   err.hidden = true;
   const pw = $('su-pass').value;
   if (!f.terms) return show(t('su_need_terms'));
-  if (pw.length < 6) return show(t('su_pw_short'));
+  if (pw.length < 8) return show(t('su_pw_short'));
   try { loginIdToEmail(f.phone); } catch (e) { return show(e.message); }
   f.email = String(f.email || '').trim().toLowerCase();
   if (!isRecoveryEmail(f.email)) return show(t('su_err_bad_email'));
