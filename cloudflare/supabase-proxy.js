@@ -43,17 +43,11 @@ export default {
     }
 
     const upstreamUrl = new URL(incoming.pathname + incoming.search, UPSTREAM);
-    const headers = new Headers(request.headers);
-    headers.set('Origin', ALLOWED_ORIGIN);
-    headers.delete('Host');
-
     try {
-      const upstreamRequest = new Request(upstreamUrl.toString(), {
-        method: request.method,
-        headers,
-        body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body,
-        redirect: 'manual'
-      });
+      // Re-target the original Request so streaming request bodies remain intact.
+      const upstreamRequest = new Request(upstreamUrl.toString(), request);
+      upstreamRequest.headers.set('Origin', ALLOWED_ORIGIN);
+      upstreamRequest.headers.delete('Host');
       const upstreamResponse = await fetch(upstreamRequest);
       const responseHeaders = new Headers(upstreamResponse.headers);
       responseHeaders.set('Access-Control-Allow-Origin', origin);
