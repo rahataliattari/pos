@@ -32,7 +32,7 @@ Deno.serve(async req => {
 
     const name = clean(b.shop_name, 80), owner = clean(b.owner_name, 60), city = clean(b.city, 40), password = String(b.password ?? '');
     if (name.length < 2 || owner.length < 2) return fail('bad_input');
-    if (password.length < 6 || password.length > 72) return fail('bad_password');
+    if (password.length < 8 || password.length > 72) return fail('bad_password');
     let id; try { id = toEmail(b.phone); } catch { return fail('bad_phone'); }
     const recov = String(b.email ?? '').trim().toLowerCase();                  // ریکوری ای میل لازمی (لاگ اِن پھر بھی صرف موبائل نمبر سے)
     if (recov.length > 120 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(recov)) return fail('bad_email');
