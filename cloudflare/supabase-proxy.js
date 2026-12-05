@@ -28,6 +28,29 @@ function cors(origin) {
 
 export default {
   async fetch(request) {
+    const incoming = new URL(request.url);
+
+    // Temporary diagnostic: checks Cloudflare-to-Supabase connectivity.
+    if (incoming.pathname === '/__diag') {
+      try {
+        const upstream = await fetch(UPSTREAM + '/auth/v1/settings', {
+          method: 'GET',
+          headers: { 'Accept': 'application/json' }
+        });
+        const body = (await upstream.text()).slice(0, 500);
+        return Response.json({
+          worker: 'ok',
+          upstream_status: upstream.status,
+          upstream_body: body
+        });
+      } catch (error) {
+        return Response.json({
+          worker: 'ok',
+          upstream_error: String(error && error.message || error)
+        }, { status: 502 });
+      }
+    }
+
     const origin = request.headers.get('Origin') || '';
     if (origin !== ALLOWED_ORIGIN) {
       return new Response('Forbidden origin', { status: 403 });
