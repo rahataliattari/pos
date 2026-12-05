@@ -83,7 +83,7 @@ Deno.serve(async req => {
     if (b.action === 'verify') {
       const code = String(b.code ?? '').replace(/\D/g, ''), password = String(b.password ?? '');
       if (code.length !== 6) return fail('bad_code');
-      if (password.length < 6 || password.length > 72) return fail('bad_password');
+      if (password.length < 8 || password.length > 72) return fail('bad_password');
       if (!uid) return fail('bad_code');
       const { data: otp } = await admin.from('recovery_otps').select('*').eq('user_id', uid).eq('used', false).order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (!otp || new Date(otp.expires_at).getTime() < Date.now()) return fail('code_expired');
