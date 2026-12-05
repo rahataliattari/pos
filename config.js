@@ -5,7 +5,7 @@
 // For deployments, generate this file from environment variables, e.g.:
 //   echo "window.POS_CONFIG={SUPABASE_URL:'$SUPABASE_URL',SUPABASE_KEY:'$SUPABASE_PUBLISHABLE_KEY'};" > config.js
 window.POS_CONFIG = {
-  SUPABASE_URL: 'https://coaqsescapfdgpnazcod.supabase.co',
+  SUPABASE_URL: 'https://pos-api.rahataliattari.workers.dev',
   // Mobile numbers are converted to <number>@LOGIN_DOMAIN for Supabase password login (no SMS provider needed).
   LOGIN_DOMAIN: 'pos-login.app',
   // Web Push کی PUBLIC key (محفوظ ہے)۔ PRIVATE key کبھی یہاں نہ ڈالیں — صرف Supabase secrets میں۔
