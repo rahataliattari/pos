@@ -524,11 +524,13 @@ async function saLoadDevices(u) {
 function saUserForm(id, shopId) {
   const d = SAD, live = d.shops.filter(s => !s.archived);
   const u = id ? d.users.find(x => x.id === id) : { shop_id: shopId || (live[0] || {}).id, role: 'cashier', active: true };
+  const recoveryDisplay = id && SA_LIVE() && u.user_id ? ((SA_RECOVERY_EMAILS && SA_RECOVERY_EMAILS[u.user_id]) || (SA_RECOVERY_EMAILS ? (LANG === 'ur' ? 'موجود نہیں' : 'Not set') : (LANG === 'ur' ? 'لوڈ ہو رہی ہے…' : 'Loading…'))) : '';
   openModal(`<h2>${id ? t('sa_edit_user') : t('sa_add_user')}</h2><form id="sa-form">
     <label>${t('name')}</label><input name="name" required value="${esc(u.name)}">
     <label>${t('phone')}</label><input name="phone" inputmode="tel" dir="ltr" required value="${esc(u.phone)}">
     <label>${t('sa_pick_shop')}</label><select name="shop_id">${live.map(s => `<option value="${s.id}" ${s.id === u.shop_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
     <label>${t('role')}</label><select name="role">${['owner', 'manager', 'cashier'].map(r => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${t(r)}</option>`).join('')}</select>
+    ${id && SA_LIVE() && u.user_id ? `<div class="u-mt-8"><label>${LANG === 'ur' ? 'ریکوری ای میل' : 'Recovery email'}</label><div class="muted u-ta-start" dir="ltr">${esc(recoveryDisplay)}</div></div>` : ''}
     <label><input type="checkbox" name="active" ${u.active ? 'checked' : ''} class="u-w-auto u-minh-0"> ${t('sa_active_acc')}</label>
     <div class="row u-mt-14"><button class="btn grow" type="submit">${t('save')}</button><button class="btn secondary" type="button" data-close>${t('cancel')}</button></div>
     ${id && SA_LIVE() && u.user_id ? `<button class="btn secondary block u-mt-8" type="button" data-sa="recoveryedit|${id}">✉ ${LANG === 'ur' ? 'ریکوری ای میل تبدیل کریں' : 'Manage recovery email'}</button><button class="btn danger block u-mt-8" type="button" data-sa="recoverydel|${id}">✕ ${LANG === 'ur' ? 'ریکوری ای میل حذف کریں' : 'Delete recovery email'}</button>` : ''}
