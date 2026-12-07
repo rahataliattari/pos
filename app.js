@@ -419,7 +419,7 @@ async function exForgotVerify(form) {
   const f = Object.fromEntries(new FormData(form).entries()), err = $('fp-err'), btn = $('fp-verify'), pw = $('fp-newpass').value;
   const show = m => { err.textContent = m; err.hidden = false; }; err.hidden = true;
   if (!FP_CTX) return show(t('err_generic'));
-  if (pw.length < 8) return show(t('su_pw_short'));
+  const pwe = pwProblem(pw); if (pwe) return show(t(pwe));
   if (!(await pingServer())) return show(t('login_need_online'));
   btn.disabled = true;
   try {

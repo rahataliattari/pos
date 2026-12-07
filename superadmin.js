@@ -91,7 +91,13 @@ const SAS = { tab: 'dash', q: '', filter: 'all', uq: '', bseg: 'pay', mseg: 'ann
 const saNow = () => Date.now();
 const saIso = (off = 0) => new Date(saNow() + off * DAY).toISOString();
 const saDays = iso => Math.ceil((new Date(iso).getTime() - saNow()) / DAY);
-const saPass = () => [...crypto.getRandomValues(new Uint8Array(6))].map(b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+// temporary password: 10 chars, always has at least one letter and one digit (Supabase rule: min 8, letters + digits)
+const saPass = () => {
+  const L = 'abcdefghjkmnpqrstuvwxyz', D = '23456789', A = L + D, r = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+  const c = [L[r(L.length)], D[r(D.length)]]; while (c.length < 10) c.push(A[r(A.length)]);
+  for (let i = c.length - 1; i > 0; i--) { const j = r(i + 1); [c[i], c[j]] = [c[j], c[i]]; }
+  return c.join('');
+};
 const saPhone = v => String(v || '').replace(/[^\d+]/g, '');
 const saPlan = id => (SAD.plans.find(p => p.id === id) || SAD.plans[0]);
 const saPlanName = p => (LANG === 'ur' ? p.name_ur : p.name) || p.name;

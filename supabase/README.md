@@ -24,3 +24,10 @@
 ## ⚠ پرانی migrations کو بار بار نہ چلائیں
 02 اور 11 دوبارہ چلانے سے `sync_check_access` / `sync_check_member` پرانے ہو جاتے ہیں؛ 20 دوبارہ چلانے سے `business_type` غائب ہو جاتا ہے.
 اگر ایسا ہو جائے تو `schema.sql` دوبارہ چلا دیں، وہ فنکشنز کو حتمی ورژن پر لے آتی ہے.
+
+## پاس ورڈ کا اصول (ہر جگہ ایک جیسا)
+
+- **Supabase → Authentication → Sign In / Providers → Email:** Minimum password length = **8**، Password requirements = **Letters and digits**۔
+- **ایپ (`pwProblem` in `i18n.js`) اور Edge Functions (`signup`، `recover`، `admin-users`):** 8 سے 72 (بائٹس)، کم از کم ایک انگریزی حرف اور ایک ہندسہ۔
+- **خودکار عارضی پاس ورڈ** (`genPw` اور `saPass`): 10 حروف، ہمیشہ کم از کم ایک حرف اور ایک ہندسہ۔
+- اصول بدلیں تو چاروں جگہ (Supabase سیٹنگ، `pwProblem`، تینوں فنکشنز کا `validPassword`) ایک ساتھ بدلیں اور فنکشنز دوبارہ deploy کریں۔

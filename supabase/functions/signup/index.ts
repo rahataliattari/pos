@@ -18,6 +18,9 @@ const toEmail = (p: string) => {
 };
 const clean = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n);
 
+// Password rule — same as the Supabase Auth settings (min 8, "Letters and digits") and the app: 8 to 72 bytes, at least one English letter and one digit.
+const validPassword = (p: unknown) => { const s = String(p ?? ''); return s.length >= 8 && new TextEncoder().encode(s).length <= 72 && /[A-Za-z]/.test(s) && /[0-9]/.test(s); };
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return fail('method', 405);
@@ -32,7 +35,7 @@ Deno.serve(async req => {
 
     const name = clean(b.shop_name, 80), owner = clean(b.owner_name, 60), city = clean(b.city, 40), password = String(b.password ?? '');
     if (name.length < 2 || owner.length < 2) return fail('bad_input');
-    if (password.length < 8 || password.length > 72) return fail('bad_password');
+    if (!validPassword(password)) return fail('bad_password');
     let id; try { id = toEmail(b.phone); } catch { return fail('bad_phone'); }
     const recov = String(b.email ?? '').trim().toLowerCase();                  // ریکوری ای میل لازمی (لاگ اِن پھر بھی صرف موبائل نمبر سے)
     if (recov.length > 120 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(recov)) return fail('bad_email');

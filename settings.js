@@ -138,7 +138,7 @@ onUI('click', 70, async ev => {
   if (el.closest('#btn-pw')) {
     const oldp = $('set-oldpw').value, newp = $('set-newpw').value;
     if (!oldp) { toast(t('cur_password'), 3000); return true; }
-    if (newp.length < 6) { toast(t('pw_short'), 3500); return true; }
+    const pwe = pwProblem(newp); if (pwe) { toast(t(pwe), 4500); return true; }
     if (!(await pingServer())) { toast(t('login_need_online'), 3500); return true; }
     try {
       const sb = getSb();

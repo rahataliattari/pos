@@ -37,6 +37,9 @@ async function sendMail(to: string, code: string) {
   if (!r.ok) throw new Error('mail_failed');
 }
 
+// Password rule — same as the Supabase Auth settings (min 8, "Letters and digits") and the app: 8 to 72 bytes, at least one English letter and one digit.
+const validPassword = (p: unknown) => { const s = String(p ?? ''); return s.length >= 8 && new TextEncoder().encode(s).length <= 72 && /[A-Za-z]/.test(s) && /[0-9]/.test(s); };
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return fail('method', 405);
@@ -83,7 +86,7 @@ Deno.serve(async req => {
     if (b.action === 'verify') {
       const code = String(b.code ?? '').replace(/\D/g, ''), password = String(b.password ?? '');
       if (code.length !== 6) return fail('bad_code');
-      if (password.length < 8 || password.length > 72) return fail('bad_password');
+      if (!validPassword(password)) return fail('bad_password');
       if (!uid) return fail('bad_code');
       const { data: otp } = await admin.from('recovery_otps').select('*').eq('user_id', uid).eq('used', false).order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (!otp || new Date(otp.expires_at).getTime() < Date.now()) return fail('code_expired');
