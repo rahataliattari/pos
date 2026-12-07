@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>POS کنکشن ٹیسٹ</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#f3f7f4;color:#17251c;margin:0;padding:20px;line-height:1.6}
+main{max-width:620px;margin:auto;background:#fff;padding:20px;border-radius:16px;box-shadow:0 2px 14px #0001}
+h1{font-size:23px;margin-top:0}p{color:#526158}.btn{background:#087b42;color:white;border:0;border-radius:10px;padding:13px 20px;font-size:17px;width:100%;font-weight:700}
+.item{border:1px solid #dce7df;border-radius:10px;padding:12px;margin:12px 0;direction:ltr;text-align:left;overflow-wrap:anywhere}
+.name{font-weight:700}.status{font-weight:700;margin-top:5px}.muted{font-size:13px;color:#69766e}
+.good{color:#087b42}.bad{color:#b42318}.wait{color:#8a5a00}
+</style></head>
+<body><main>
+<h1>Universal POS — کنکشن ٹیسٹ</h1>
+<p>یہ صفحہ صرف کنکشن چیک کرے گا۔ کوئی لاگ اِن، پاس ورڈ یا دکان کا ڈیٹا نہیں بھیجا جائے گا۔</p>
+<button class="btn" id="run">ٹیسٹ شروع کریں</button>
+<div id="meta" class="muted" style="margin-top:14px"></div>
+<div id="results"></div>
+<p class="muted">نتیجہ کی تصویر بھیج دیں۔ Publishable key صرف درخواست کے header میں استعمال ہوتی ہے، صفحے پر ظاہر نہیں کی جاتی۔</p>
+</main>
+<script src="./config.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+function card(name){const d=document.createElement('div');d.className='item';d.innerHTML='<div class="name"></div><div class="status wait">ٹیسٹ جاری ہے…</div><div class="muted detail"></div>';d.querySelector('.name').textContent=name;$('results').appendChild(d);return d}
+async function probe(name,path,headers){
+ const d=card(name),s=d.querySelector('.status'),detail=d.querySelector('.detail');
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ const started=performance.now();
+ try{
+  const r=await fetch(window.POS_CONFIG.SUPABASE_URL+path,{method:'GET',mode:'cors',cache:'no-store',signal:controller.signal,headers});
+  const elapsed=Math.round(performance.now()-started);
+  let body='';try{body=(await r.text()).slice(0,160)}catch(e){}
+  s.textContent='HTTP '+r.status+' — سرور تک رسائی ہوگئی';s.className='status good';
+  detail.textContent=elapsed+' ms'+(body?' | '+body.replace(/\\s+/g,' '):'');
+ }catch(e){
+  s.textContent=e.name==='AbortError'?'TIMEOUT':'NETWORK ERROR';s.className='status bad';
+  detail.textContent=(e.name||'Error')+': '+(e.message||'Request failed')+' | '+Math.round(performance.now()-started)+' ms';
+ }finally{clearTimeout(timer)}
+}
+$('run').onclick=async()=>{
+ $('run').disabled=true;$('results').innerHTML='';
+ $('meta').textContent='وقت: '+new Date().toLocaleString()+' | Browser online: '+navigator.onLine+' | Connection: '+((navigator.connection&&navigator.connection.effectiveType)||'unknown');
+ const key=window.POS_CONFIG.SUPABASE_KEY;
+ await probe('1. Supabase Auth','/auth/v1/settings',{apikey:key,Accept:'application/json'});
+ await probe('2. Supabase REST','/rest/v1/',{apikey:key,Accept:'application/json'});
+ $('run').disabled=false;
+};
+</script></body></html>
