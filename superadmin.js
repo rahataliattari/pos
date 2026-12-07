@@ -531,6 +531,7 @@ function saUserForm(id, shopId) {
     <label>${t('role')}</label><select name="role">${['owner', 'manager', 'cashier'].map(r => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${t(r)}</option>`).join('')}</select>
     <label><input type="checkbox" name="active" ${u.active ? 'checked' : ''} class="u-w-auto u-minh-0"> ${t('sa_active_acc')}</label>
     <div class="row u-mt-14"><button class="btn grow" type="submit">${t('save')}</button><button class="btn secondary" type="button" data-close>${t('cancel')}</button></div>
+    ${id && SA_LIVE() && u.user_id ? `<button class="btn secondary block u-mt-8" type="button" data-sa="recoveryedit|${id}">✉ ${LANG === 'ur' ? 'ریکوری ای میل تبدیل کریں' : 'Manage recovery email'}</button><button class="btn danger block u-mt-8" type="button" data-sa="recoverydel|${id}">✕ ${LANG === 'ur' ? 'ریکوری ای میل حذف کریں' : 'Delete recovery email'}</button>` : ''}
     ${id ? `<button class="btn secondary block u-mt-8" type="button" data-sa="useract|${id}">${ic('list', 18)} ${t('sa_user_act')}</button>` : ''}
     ${id ? `<div class="row u-mt-8"><button class="btn secondary grow" type="button" data-sa="resetpw|${id}">${ic('key', 18)} ${t('sa_reset_pw')}</button><button class="btn danger" type="button" data-sa="userdel|${id}">${ic('trash', 18)}</button></div>` : ''}
     ${id && SA_LIVE() && u.user_id ? '<div id="sa-dev"></div>' : ''}</form>`);
@@ -672,6 +673,21 @@ const SA_ACT = {
     if (saOnlyOwner(u)) return toast(t('sa_last_owner'), 4000);
     if (!await askConfirm(t('sa_confirm_deluser'))) return;
     SAD.users = SAD.users.filter(x => x.id !== id); saLog('user_del', u.name, saShopName(u.shop_id)); saSave(); closeModal(); toast(t('saved')); saRender();
+  },
+  recoveryedit: async id => {
+    const u = SAD.users.find(x => x.id === id); if (!u || !u.user_id || !SA_LIVE()) return;
+    const value = await askPrompt(LANG === 'ur' ? 'نئی ریکوری ای میل درج کریں' : 'Enter the new recovery email', '');
+    if (value === null) return;
+    const email = value.trim().toLowerCase();
+    if (!/^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]{2,}$/.test(email) || email.length > 120) return toast(LANG === 'ur' ? 'درست ای میل درج کریں' : 'Enter a valid email', 4000);
+    try { await saFn({ action: 'recovery_update', user_id: u.user_id, email }); } catch (e) { return toast(e.message || t('err_generic'), 5000); }
+    SA_RECOVERY_EMAILS = null; saLog('recovery_email_updated', u.name, 'Platform Admin'); saSave(); toast(LANG === 'ur' ? 'ریکوری ای میل اپڈیٹ ہوگئی' : 'Recovery email updated'); saRender();
+  },
+  recoverydel: async id => {
+    const u = SAD.users.find(x => x.id === id); if (!u || !u.user_id || !SA_LIVE()) return;
+    if (!await askConfirm(LANG === 'ur' ? 'کیا اس صارف کی ریکوری ای میل حذف کرنی ہے؟' : "Delete this user's recovery email?")) return;
+    try { await saFn({ action: 'recovery_delete', user_id: u.user_id }); } catch (e) { return toast(e.message || t('err_generic'), 5000); }
+    SA_RECOVERY_EMAILS = null; saLog('recovery_email_deleted', u.name, 'Platform Admin'); saSave(); toast(LANG === 'ur' ? 'ریکوری ای میل حذف ہوگئی' : 'Recovery email deleted'); saRender();
   },
   resetpw: async id => {
     const u = SAD.users.find(x => x.id === id);
