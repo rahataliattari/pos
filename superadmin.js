@@ -488,12 +488,25 @@ function saUsersView() {
   return `<div class="row u-mb-10"><input id="sa-uq" class="grow" type="search" placeholder="${t('sa_user_search')}" autocomplete="off" value="${esc(SAS.uq)}">
     <button class="btn" data-sa="useradd|" type="button">${ic('plus', 18)} ${t('sa_add_user')}</button></div><div id="sa-ulist"></div>`;
 }
+let SA_RECOVERY_EMAILS = null, SA_RECOVERY_LOADING = false;
 function saUsersList() {
   const q = SAS.uq.trim().toLowerCase(), box = $('sa-ulist'); if (!box) return;
+  if (SA_LIVE() && SA_RECOVERY_EMAILS === null && !SA_RECOVERY_LOADING) {
+    SA_RECOVERY_LOADING = true;
+    saFn({ action: 'list_recovery_emails' }).then(r => {
+      SA_RECOVERY_EMAILS = Object.fromEntries((r.emails || []).map(x => [x.user_id, x.email]));
+      saUsersList();
+    }).catch(e => { SA_RECOVERY_EMAILS = {}; toast(e.message || t('err_generic'), 4000); }).finally(() => { SA_RECOVERY_LOADING = false; });
+  }
   const list = SAD.users.filter(u => !q || [u.name, u.phone, saShopName(u.shop_id)].join(' ').toLowerCase().includes(q)).sort((a, b) => (a.name < b.name ? -1 : 1)).slice(0, 80);
-  box.innerHTML = list.map(u => `<div class="card custcard" data-sa="useredit|${u.id}"><div class="avatar sm">${u.avatar ? `<img src="${esc(u.avatar)}" alt="">` : ic('user', 20)}</div>
-    <div class="grow"><b>${esc(u.name)}</b><div class="muted">${esc(saShopName(u.shop_id))}</div><div class="muted u-ta-start" dir="ltr">${esc(u.phone)}</div></div>
-    <span class="bal ${u.active ? 'adv' : 'zero'}">${t(u.role)}</span><button class="btn secondary sm u-mis-6" type="button" data-sa="resetpw|${u.id}" aria-label="${t('sa_reset_pw')}">${ic('key', 16)}</button></div>`).join('') || `<div class="muted u-ta-center u-p-24">${t('sa_no_users')}</div>`;
+  box.innerHTML = list.map(u => {
+    const mail = SA_LIVE() ? (SA_RECOVERY_EMAILS && u.user_id ? (SA_RECOVERY_EMAILS[u.user_id] || '') : '') : '';
+    const mailLabel = LANG === 'ur' ? 'ریکوری ای میل' : 'Recovery email';
+    const mailValue = mail || (SA_LIVE() && SA_RECOVERY_EMAILS !== null ? (LANG === 'ur' ? 'موجود نہیں' : 'Not set') : (LANG === 'ur' ? 'لوڈ ہو رہی ہے…' : 'Loading…'));
+    return `<div class="card custcard" data-sa="useredit|${u.id}"><div class="avatar sm">${u.avatar ? `<img src="${esc(u.avatar)}" alt="">` : ic('user', 20)}</div>
+    <div class="grow"><b>${esc(u.name)}</b><div class="muted">${esc(saShopName(u.shop_id))}</div><div class="muted u-ta-start" dir="ltr">${esc(u.phone)}</div><div class="muted u-ta-start" dir="ltr">${mailLabel}: ${esc(mailValue)}</div></div>
+    <span class="bal ${u.active ? 'adv' : 'zero'}">${t(u.role)}</span><button class="btn secondary sm u-mis-6" type="button" data-sa="resetpw|${u.id}" aria-label="${t('sa_reset_pw')}">${ic('key', 16)}</button></div>`;
+  }).join('') || `<div class="muted u-ta-center u-p-24">${t('sa_no_users')}</div>`;
 }
 const saOnlyOwner = u => u.role === 'owner' && !SAD.users.some(x => x.id !== u.id && x.shop_id === u.shop_id && x.role === 'owner');
 async function saLoadDevices(u) {

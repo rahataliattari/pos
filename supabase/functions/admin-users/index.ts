@@ -47,6 +47,19 @@ Deno.serve(async req => {
     const { data: isAdmin } = await caller.rpc('is_platform_admin');
     if (!isAdmin) return json({ error: 'forbidden' }, 403);
 
+    if (b.action === 'list_recovery_emails') {       // صرف platform admin: ریکوری ای میلز کی masked فہرست
+      const { data: rows, error } = await admin.from('account_recovery').select('user_id,email').limit(5000);
+      if (error) return json({ error: error.message }, 500);
+      const masked = (value: string) => {
+        const email = String(value || '').trim().toLowerCase();
+        const at = email.lastIndexOf('@');
+        if (at < 1 || at === email.length - 1) return null;
+        const local = email.slice(0, at), domain = email.slice(at + 1);
+        return (local.length <= 2 ? local[0] : local.slice(0, 2)) + '***@' + domain;
+      };
+      return json({ emails: (rows || []).map(r => ({ user_id: r.user_id, email: masked(r.email) })).filter(r => r.email) });
+    }
+
     if (b.action === 'create') {                       // {member_id, shop_id, name, phone, role, active, password?}
       const email = pickEmail(b), password = b.password || genPw();
       if (!validPassword(password)) return json({ error: 'bad_password', message: 'Password must be 8 to 72 characters with at least one letter and one digit.' }, 400);
