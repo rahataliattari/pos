@@ -67,7 +67,7 @@ Deno.serve(async req => {
       if (!member) return json({ error: 'user_not_found' }, 404);
       if (b.action === 'recovery_update') {
         const email = String(b.email || '').trim().toLowerCase();
-        if (email.length > 120 || !/^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]{2,}$/.test(email)) return json({ error: 'bad_email' }, 400);
+        if (email.length > 120 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email)) return json({ error: 'bad_email' }, 400);
         const { error } = await admin.from('account_recovery').upsert({ user_id: userId, email, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
         if (error) return json({ error: error.message }, 500);
         await admin.from('audit_log').insert({ id: crypto.randomUUID(), actor: u.user.id, action: 'recovery_email_updated', target: userId, detail: 'platform_admin' });
