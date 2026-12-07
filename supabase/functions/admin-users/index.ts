@@ -17,6 +17,7 @@ const toEmail = (p: string) => {
 // the app sends the exact email its login screen will use, so a different LOGIN_DOMAIN secret here can never cause a mismatch
 const pickEmail = (b: any) => { const e = String(b.email || '').trim().toLowerCase(); return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) ? e : toEmail(b.phone); };
 const genPw = () => { const c = 'abcdefghjkmnpqrstuvwxyz23456789'; return [...crypto.getRandomValues(new Uint8Array(8))].map(b => c[b % c.length]).join(''); };
+const validPassword = (p: unknown) => { const s = String(p ?? ''); return s.length >= 8 && s.length <= 72; };
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -46,6 +47,7 @@ Deno.serve(async req => {
 
     if (b.action === 'create') {                       // {member_id, shop_id, name, phone, role, active, password?}
       const email = pickEmail(b), password = b.password || genPw();
+      if (!validPassword(password)) return json({ error: 'bad_password', message: 'Password must be 8 to 72 characters.' }, 400);
       // The same phone number may already have a login (e.g. the same person works in two shops). In that case we only ADD the
       // new shop membership: the existing password and email are NEVER touched, so the other shop's user is not locked out.
       const { data: exRows } = await admin.from('shop_members').select('user_id, shop_id').eq('phone', b.phone).limit(50);
@@ -69,6 +71,7 @@ Deno.serve(async req => {
     }
     if (b.action === 'reset') {                        // {user_id, password?}
       const password = b.password || genPw();
+      if (!validPassword(password)) return json({ error: 'bad_password', message: 'Password must be 8 to 72 characters.' }, 400);
       const upd: Record<string, unknown> = { password };
       if (b.email) { upd.email = pickEmail(b); upd.email_confirm = true; }      // also repairs accounts created with a wrong email
       const { error } = await admin.auth.admin.updateUserById(b.user_id, upd);
