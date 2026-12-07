@@ -60,6 +60,24 @@ Deno.serve(async req => {
       return json({ emails: (rows || []).map(r => ({ user_id: r.user_id, email: masked(r.email) })).filter(r => r.email) });
     }
 
+    if (b.action === 'recovery_update' || b.action === 'recovery_delete') {
+      const userId = String(b.user_id || '');
+      if (!/^[0-9a-f-]{36}$/i.test(userId)) return json({ error: 'bad_user' }, 400);
+      const { data: member } = await admin.from('shop_members').select('id').eq('user_id', userId).limit(1).maybeSingle();
+      if (!member) return json({ error: 'user_not_found' }, 404);
+      if (b.action === 'recovery_update') {
+        const email = String(b.email || '').trim().toLowerCase();
+        if (email.length > 120 || !/^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]{2,}$/.test(email)) return json({ error: 'bad_email' }, 400);
+        const { error } = await admin.from('account_recovery').upsert({ user_id: userId, email, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+        if (error) return json({ error: error.message }, 500);
+        await admin.from('audit_log').insert({ id: crypto.randomUUID(), actor: u.user.id, action: 'recovery_email_updated', target: userId, detail: 'platform_admin' });
+        return json({ ok: true });
+      }
+      const { error } = await admin.from('account_recovery').delete().eq('user_id', userId);
+      if (error) return json({ error: error.message }, 500);
+      await admin.from('audit_log').insert({ id: crypto.randomUUID(), actor: u.user.id, action: 'recovery_email_deleted', target: userId, detail: 'platform_admin' });
+      return json({ ok: true });
+    }
     if (b.action === 'create') {                       // {member_id, shop_id, name, phone, role, active, password?}
       const email = pickEmail(b), password = b.password || genPw();
       if (!validPassword(password)) return json({ error: 'bad_password', message: 'Password must be 8 to 72 characters with at least one letter and one digit.' }, 400);
