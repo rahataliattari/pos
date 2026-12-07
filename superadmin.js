@@ -678,10 +678,13 @@ const SA_ACT = {
   },
   recoveryedit: async id => {
     const u = SAD.users.find(x => x.id === id); if (!u || !u.user_id || !SA_LIVE()) return;
-    const value = await askPrompt(LANG === 'ur' ? 'نئی ریکوری ای میل درج کریں' : 'Enter the new recovery email', '');
+    if (SA_RECOVERY_EMAILS === null) { try { const r = await saFn({ action: 'list_recovery_emails' }); SA_RECOVERY_EMAILS = Object.fromEntries((r.emails || []).map(x => [x.user_id, x.email])); } catch (e) { return toast(e.message || t('err_generic'), 5000); } }
+    const current = SA_RECOVERY_EMAILS[u.user_id] || (LANG === 'ur' ? 'موجود نہیں' : 'Not set');
+    const value = await askPrompt((LANG === 'ur' ? 'موجودہ ای میل: ' : 'Current email: ') + current + (LANG === 'ur' ? ' — نئی مکمل ای میل درج کریں' : ' — Enter the full new email'), '');
     if (value === null) return;
     const email = value.trim().toLowerCase();
-    if (!/^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]{2,}$/.test(email) || email.length > 120) return toast(LANG === 'ur' ? 'درست ای میل درج کریں' : 'Enter a valid email', 4000);
+    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email) || email.length > 120) return toast(LANG === 'ur' ? 'درست ای میل درج کریں' : 'Enter a valid email', 4000);
+    if (!await askConfirm((LANG === 'ur' ? 'کیا ریکوری ای میل ' : 'Change recovery email to ') + email + (LANG === 'ur' ? ' کرنا چاہتے ہیں؟' : '?'))) return;
     try { await saFn({ action: 'recovery_update', user_id: u.user_id, email }); } catch (e) { return toast(e.message || t('err_generic'), 5000); }
     SA_RECOVERY_EMAILS = null; saLog('recovery_email_updated', u.name, 'Platform Admin'); saSave(); toast(LANG === 'ur' ? 'ریکوری ای میل اپڈیٹ ہوگئی' : 'Recovery email updated'); saRender();
   },
